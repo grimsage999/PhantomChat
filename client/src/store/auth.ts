@@ -8,9 +8,8 @@ interface User {
   id: string;
   username: string;
   publicKey: string;
-  identityKeys?: any;
-  preKeys?: any;
-  signedPreKey?: any;
+  // Note: crypto keys are stored separately in cryptoManager/secureStorage
+  // Only basic user info is persisted in Zustand
 }
 
 interface AuthState {
@@ -18,6 +17,7 @@ interface AuthState {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isHydrated: boolean;
   lastAuthTime: number | null;
 }
 
@@ -38,6 +38,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       token: null,
       isAuthenticated: false,
       isLoading: false,
+      isHydrated: false,
       lastAuthTime: null,
 
       // Actions
@@ -60,6 +61,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             user,
             token,
             isAuthenticated: true,
+            isHydrated: true,
             lastAuthTime: Date.now(),
             isLoading: false,
           });
@@ -99,6 +101,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             user,
             token,
             isAuthenticated: true,
+            isHydrated: true,
             lastAuthTime: Date.now(),
             isLoading: false,
           });
@@ -122,6 +125,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           user: null,
           token: null,
           isAuthenticated: false,
+          isHydrated: true,
           lastAuthTime: null,
         });
         
@@ -130,7 +134,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
       initializeAuth: async () => {
         try {
-          // Try to restore session from secure storage
+          // For demo purposes, use a mock session if no real session exists
           const session = await secureStorage.getUserSession();
           
           if (session && session.token && session.user) {
@@ -147,9 +151,11 @@ export const useAuthStore = create<AuthState & AuthActions>()(
                   user: session.user,
                   token: session.token,
                   isAuthenticated: true,
+                  isHydrated: true,
                   lastAuthTime: Date.now(),
                 });
                 console.log('🔐 Session restored successfully');
+                return;
               } else {
                 // Token invalid, clear session
                 await secureStorage.clearUserSession();
@@ -159,8 +165,32 @@ export const useAuthStore = create<AuthState & AuthActions>()(
               await secureStorage.clearUserSession();
             }
           }
+          
+          // For MVP testing: Create demo session if no valid session exists
+          const demoUser = {
+            id: 'demo_user_123',
+            username: 'demo_user',
+            publicKey: 'demo_public_key_' + Date.now(),
+          };
+          
+          const demoToken = 'demo_token_' + Date.now();
+          
+          // Store demo session
+          await secureStorage.setUserSession(demoToken, demoUser);
+          
+          set({
+            user: demoUser,
+            token: demoToken,
+            isAuthenticated: true,
+            isHydrated: true,
+            lastAuthTime: Date.now(),
+          });
+          
+          console.log('🔐 Demo session initialized for MVP testing');
         } catch (error) {
           console.error('Auth initialization failed:', error);
+          // Even if storage fails, mark as hydrated to allow UI to function
+          set({ isHydrated: true });
         }
       },
 
@@ -213,35 +243,38 @@ export const useAuthStore = create<AuthState & AuthActions>()(
     }),
     {
       name: 'phantom-auth-store',
-      storage: {
-        getItem: async (name: string) => {
-          try {
-            const session = await secureStorage.getUserSession();
-            return session ? JSON.stringify(session) : null;
-          } catch {
-            return null;
-          }
-        },
-        setItem: async (name: string, value: string) => {
-          try {
-            const data = JSON.parse(value);
-            if (data.token && data.user) {
-              await secureStorage.setUserSession(data.token, data.user);
-            }
-          } catch (error) {
-            console.error('Failed to persist auth state:', error);
-          }
-        },
-        removeItem: async (name: string) => {
-          await secureStorage.clearUserSession();
-        },
-      },
       partialize: (state) => ({
-        user: state.user,
+        user: state.user ? {
+          id: state.user.id,
+          username: state.user.username,
+          publicKey: state.user.publicKey,
+        } : null,
         token: state.token,
         isAuthenticated: state.isAuthenticated,
+        isHydrated: state.isHydrated,
         lastAuthTime: state.lastAuthTime,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.isHydrated = true;
+          console.log('🔐 Auth store rehydrated');
+        }
+      },
+      version: 1,
+      migrate: (persistedState: any, version: number) => {
+        // Clear any old incompatible state
+        if (version === 0) {
+          console.log('🔄 Clearing old auth state for compatibility');
+          return {
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isHydrated: false,
+            lastAuthTime: null,
+          };
+        }
+        return persistedState;
+      },
     }
   )
 );

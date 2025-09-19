@@ -9,8 +9,8 @@ interface SecurityEvent {
   type: string;
   severity: 'info' | 'warning' | 'critical';
   message: string;
-  metadata?: any;
   timestamp: number;
+  // Note: metadata is not persisted to avoid serialization issues
 }
 
 interface ThreatAssessment {
@@ -105,7 +105,6 @@ export const useSecurityStore = create<SecurityState & SecurityActions>()(
           type,
           severity,
           message: type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-          metadata,
           timestamp: Date.now(),
         };
 
@@ -113,9 +112,16 @@ export const useSecurityStore = create<SecurityState & SecurityActions>()(
           events: [event, ...state.events.slice(0, 99)] // Keep last 100 events
         }));
 
-        // Store critical events persistently
+        // Store critical events separately in secureStorage (not in Zustand persist)
         if (severity === 'critical') {
-          await secureStorage.set(`security_event_${event.id}`, event, { encrypt: true });
+          try {
+            await secureStorage.set(`security_event_${event.id}`, {
+              ...event,
+              metadata, // Only store metadata in secure storage, not in persist
+            }, { encrypt: true });
+          } catch (error) {
+            console.warn('Failed to store critical event:', error);
+          }
         }
 
         // Send to server if available
@@ -417,34 +423,26 @@ export const useSecurityStore = create<SecurityState & SecurityActions>()(
     }),
     {
       name: 'phantom-security-store',
-      storage: {
-        getItem: async (name: string) => {
-          try {
-            const data = await secureStorage.get(name);
-            return data ? JSON.stringify(data) : null;
-          } catch {
-            return null;
-          }
-        },
-        setItem: async (name: string, value: string) => {
-          try {
-            const data = JSON.parse(value);
-            await secureStorage.set(name, data, { encrypt: true });
-          } catch (error) {
-            console.error('Failed to persist security state:', error);
-            // Silently fail to prevent UI issues
-          }
-        },
-        removeItem: async (name: string) => {
-          secureStorage.remove(name);
-        },
-      },
       partialize: (state) => ({
         failedAttempts: state.failedAttempts,
         lastKeyRotation: state.lastKeyRotation,
         settings: state.settings,
-        // Don't persist events, panic mode, or threat assessment
+        // Events, panic mode, threat assessment, and isScanning are memory-only
+        // This prevents serialization of complex objects with metadata
       }),
+      version: 1,
+      migrate: (persistedState: any, version: number) => {
+        // Clear any old incompatible state
+        if (version === 0) {
+          console.log('🔄 Clearing old security state for compatibility');
+          return {
+            failedAttempts: 0,
+            lastKeyRotation: null,
+            settings: defaultSettings,
+          };
+        }
+        return persistedState;
+      },
     }
   )
 );

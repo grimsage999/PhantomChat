@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCommunityStore } from "@/store/community";
+import { useAuthStore } from "@/store/auth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,13 +14,14 @@ interface CommunityListProps {
 
 export default function CommunityList({ onDiscoveryClick }: CommunityListProps) {
   const { communities, selectedCommunity, selectCommunity } = useCommunityStore();
+  const { isAuthenticated, isHydrated } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  // Query for user's communities
+  // Query for user's communities - only after auth is hydrated and user is authenticated
   const { data: userCommunities, isLoading } = useQuery({
     queryKey: ['/api/communities'],
-    enabled: true,
+    enabled: isHydrated && isAuthenticated,
   });
 
   const handleCommunitySelect = (communityId: string) => {
