@@ -168,12 +168,12 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           
           // For MVP testing: Create demo session if no valid session exists
           const demoUser = {
-            id: 'demo_user_123',
-            username: 'demo_user',
-            publicKey: 'demo_public_key_' + Date.now(),
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            username: 'demo-user',
+            publicKey: 'demo-public-key',
           };
           
-          const demoToken = 'demo_token_' + Date.now();
+          const demoToken = 'demo-jwt-token';
           
           // Store demo session
           await secureStorage.setUserSession(demoToken, demoUser);

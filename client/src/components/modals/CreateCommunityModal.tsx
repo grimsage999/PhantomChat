@@ -14,9 +14,9 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Badge } from "@/components/ui/badge";
 
 const createCommunitySchema = z.object({
-  name: z.string().min(1, "Community name is required").max(100),
-  description: z.string().optional(),
-  maxMembers: z.number().min(5).max(500),
+  name: z.string().trim().min(1, "Community name is required").max(100),
+  description: z.string().trim().optional().or(z.literal("")),
+  maxMembers: z.coerce.number().int().min(5).max(500),
   securityLevel: z.enum(["standard", "high", "maximum"]),
 });
 
@@ -112,6 +112,8 @@ export default function CreateCommunityModal({ isOpen, onClose }: CreateCommunit
                   <FormControl>
                     <Input
                       {...field}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
                       placeholder="Enter community name..."
                       data-testid="community-name-input"
                       className="bg-background"
@@ -135,6 +137,8 @@ export default function CreateCommunityModal({ isOpen, onClose }: CreateCommunit
                   <FormControl>
                     <Textarea
                       {...field}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
                       placeholder="Describe your community's purpose..."
                       data-testid="community-description-input"
                       className="bg-background resize-none"
@@ -162,7 +166,8 @@ export default function CreateCommunityModal({ isOpen, onClose }: CreateCommunit
                       type="number"
                       min={5}
                       max={500}
-                      onChange={(e) => field.onChange(Number(e.target.value))}
+                      value={field.value ?? 100}
+                      onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
                       data-testid="community-max-members-input"
                       className="bg-background"
                     />
@@ -182,7 +187,7 @@ export default function CreateCommunityModal({ isOpen, onClose }: CreateCommunit
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Security Level</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger data-testid="community-security-select" className="bg-background">
                         <SelectValue placeholder="Select security level" />
