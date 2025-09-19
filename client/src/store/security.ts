@@ -432,6 +432,7 @@ export const useSecurityStore = create<SecurityState & SecurityActions>()(
             await secureStorage.set(name, data, { encrypt: true });
           } catch (error) {
             console.error('Failed to persist security state:', error);
+            // Silently fail to prevent UI issues
           }
         },
         removeItem: async (name: string) => {

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import SecurityIndicator from "@/components/security/SecurityIndicator";
 import { apiRequest } from "@/lib/queryClient";
+import CreateCommunityModal from "@/components/modals/CreateCommunityModal";
 
 interface CommunityListProps {
   onDiscoveryClick: () => void;
@@ -13,6 +14,7 @@ interface CommunityListProps {
 export default function CommunityList({ onDiscoveryClick }: CommunityListProps) {
   const { communities, selectedCommunity, selectCommunity } = useCommunityStore();
   const [searchQuery, setSearchQuery] = useState("");
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   // Query for user's communities
   const { data: userCommunities, isLoading } = useQuery({
@@ -28,8 +30,7 @@ export default function CommunityList({ onDiscoveryClick }: CommunityListProps) 
   };
 
   const handleCreateCommunity = async () => {
-    // This would open a create community modal
-    console.log('Create community');
+    setIsCreateModalOpen(true);
   };
 
   const filteredCommunities = communities.filter(community =>
@@ -191,6 +192,12 @@ export default function CommunityList({ onDiscoveryClick }: CommunityListProps) 
           <div className="font-mono">Latency: 23ms</div>
         </div>
       </div>
+
+      {/* Create Community Modal */}
+      <CreateCommunityModal 
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+      />
     </div>
   );
 }
